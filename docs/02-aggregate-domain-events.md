@@ -5,6 +5,21 @@
 
 > 上一章我们看了代码的依赖方向，这一章往里走一层，看业务规则到底写在什么地方。概念可以先放一边，大家直接看 Order 这个类：它不是一个装数据的袋子，而是订单全部规则的守门人。什么能改、什么不能改、改完要记什么事件，都由它自己决定。
 
+## 战术设计全景：六个构建块
+
+下表是 DDD 战术设计的通用构件定义，右列给出本仓库经源码核实的对应落点。
+
+| 构建块 | 理论定义 | 关键特征 | 本仓库落点 |
+|:---|:---|:---|:---|
+| 实体（Entity） | 靠身份标识维持连续性的对象，属性变化后仍是同一个对象 | 有唯一 ID；允许状态变化 | [Order](../domain/src/main/java/com/xb/ddd/domain/model/order/Order.java)、[OrderItem](../domain/src/main/java/com/xb/ddd/domain/model/order/OrderItem.java) |
+| 值对象（Value Object） | 只描述属性的对象，无身份标识 | 不可变；按属性判等；自校验 | [Money](../domain/src/main/java/com/xb/ddd/domain/model/shared/Money.java)、[Address](../domain/src/main/java/com/xb/ddd/domain/model/shared/Address.java) |
+| 聚合（Aggregate） | 一组强关联对象的集合，作为一致性边界与持久化单位 | 只有一个聚合根；外部只能通过根修改 | `Order` 聚合根 + `OrderItem`，仓储按 `Order` 存取 |
+| 领域服务（Domain Service） | 承载不属于单个实体的业务操作，常见于跨聚合规则 | 无状态；方法名表达业务动作 | [OrderDomainService](../domain/src/main/java/com/xb/ddd/domain/service/OrderDomainService.java)（当前仅转发） |
+| 仓储（Repository） | 聚合的持久化契约，屏蔽存储技术 | 接口在领域层；按聚合根存取 | [OrderRepository](../domain/src/main/java/com/xb/ddd/domain/repository/OrderRepository.java)、[InMemoryOrderRepository](../infrastructure/src/main/java/com/xb/ddd/infrastructure/repository/InMemoryOrderRepository.java) |
+| 领域事件（Domain Event） | 对领域内已发生事实的记录 | 过去式命名；不可变；含发生时间 | [OrderEvent](../domain/src/main/java/com/xb/ddd/domain/event/OrderEvent.java) 及两个子类（仅收集未发布） |
+
+六个构建块围绕同一个目标分工：**值对象把校验前移到类型，聚合根守住不变量，领域服务处理跨聚合规则，仓储隔离存储，领域事件把事实传递给下游**。
+
 ## 1. 聚合根：一切业务规则的入口
 
 [Order](../domain/src/main/java/com/xb/ddd/domain/model/order/Order.java) 是订单聚合的唯一入口，它守三件事：
@@ -30,6 +45,19 @@ public Order(Long id, Long userId, Address address, List<OrderItem> items) {
 把计算放进构造函数与业务方法里，冗余就变成了"缓存"，而不是"另一个真相"。
 
 **边界判断**：`OrderItem` 是聚合内的实体，没有独立仓储，外部只能通过 `Order` 访问它；`Order` 与 `OrderItem` 共享同一个生命周期与一致性边界（订单总金额必须在构造时与明细一致）。至于"商品库存"，本示例把它放在 modulith 的 `inventory` 模块中独立管理——库存与订单不是同一个一致性边界。
+
+### 聚合设计原则（通用理论）
+
+聚合不是"把几张表打包"，而是围绕**不变量（Invariant）**划出的边界。不变量指任何时刻都必须为真的业务约束，例如"订单总金额恒等于明细小计之和"。聚合设计有四条通用原则：
+
+| 原则 | 理论含义 | 本仓库对照 |
+|:---|:---|:---|
+| 聚合根是唯一入口 | 外部只能通过聚合根修改内部对象，根负责校验不变量 | `Order` 用 `unmodifiableList(items)` 且不向 `OrderItem` 暴露写方法；[06](/06-pitfalls-and-faq) 记录了这条约束的边界 |
+| 一致性边界即事务边界 | 同一聚合内的数据必须在一次操作中保持一致 | `totalAmount` 在 `Order` 构造时由明细推导，不存在"先存明细后改总额"的中间态 |
+| 跨聚合以 ID 引用 | 聚合之间只持有对方 ID，不直接持有对象引用，避免大对象图与级联修改 | 本仓库只有订单一个聚合，`OrderItem` 属于聚合内实体；库存与订单分属不同模块，通过事件协作，未展示完整的跨聚合 ID 引用范式 |
+| 一个事务尽量只改一个聚合 | 缩小锁范围与失败域，跨聚合一致性交给事件与最终一致 | 主示例一次用例只保存 `Order`；Modulith 示例的库存扣减在独立事务中异步执行 |
+
+不变量的范围决定聚合大小：边界划得太大，并发修改互相阻塞；划得太小，跨聚合不变量无法在一次事务内保证。这是 DDD 建模中最需要权衡的决策。
 
 ```mermaid
 classDiagram
@@ -218,6 +246,19 @@ public final class Money {
 > 值对象解决的是"primitive obsession"，也就是拿基本类型硬凑业务概念的问题。如果 Order 里直接放一个 BigDecimal totalAmount，那么"金额不能为负""币种必须一致""1.0 和 1.00 相等"这些规则就会散落到每个调用它的地方。现在把它们收进 Money 这个类，构造函数挡住负数，add 方法挡住币种不一致，equals 用 compareTo 按数值比较、hashCode 用 stripTrailingZeros 保持一致。任何代码只要拿到 Money 类型，就不用再操心这些校验。
 
 ## 4. 领域事件：记录"已经发生的事实"
+
+### 理论定位
+
+领域事件是对**已经发生且不可撤销的业务事实**的建模，通常用过去式命名（`OrderCreated`、`OrderPaid`、`OrderCompleted`）。它与两个相邻概念需要区分：
+
+| 对照 | 命令（Command） | 领域事件（Domain Event） | 集成事件（Integration Event） |
+|:---|:---|:---|:---|
+| 表达什么 | 请求执行某个动作（意图） | 领域内已发生的事实 | 跨边界对外公布的事实 |
+| 可否被拒绝 | 可以，校验不通过即抛异常 | 不可以，事实已经成立 | 不可以，事实已经成立 |
+| 典型作用 | 驱动用例执行 | 解耦聚合内部后续逻辑 | 解耦跨上下文/跨服务的下游系统 |
+| 本仓库对应 | `OrderAppService` 的用例方法 | `OrderCreatedEvent` / `OrderPaidEvent` | `OrderCompleted`（Modulith 跨模块事件） |
+
+事件机制的价值在于**发布方不需要知道谁在监听**：订单只需记录"已支付"，通知、对账、积分等下游各自订阅，新增消费者时订单代码不用改。代价是引入最终一致性与重复投递风险，因此可靠投递与幂等处理必须在工程层补齐（见 [04](/04-spring-modulith-guide) 与 [06](/06-pitfalls-and-faq)）。
 
 本项目的事件基类是抽象类 [OrderEvent](../domain/src/main/java/com/xb/ddd/domain/event/OrderEvent.java)，构造时自动记录 `occurredAt`；两个具体事件是 `final` 字段的普通类，通过继承获得时间戳：
 

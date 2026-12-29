@@ -72,6 +72,21 @@ flowchart TB
 
 > 分享前建议直接打开 [05 · 分享演示手册](/05-sharing-playbook)。
 
+## 概念速查：DDD 的理论骨架
+
+以下属于 DDD 通用理论分类，用于把本仓库散落在各章的概念串成体系；表格右列是经源码核实的对应落点，未实现的部分已明确标注。
+
+| 层次 | 概念 | 定义 | 本仓库落点 | 详见 |
+|:---|:---|:---|:---|:---|
+| 战略设计 | 子域 | 按业务价值划分的问题域，分为核心域、支撑域、通用域 | 订单与退款规则是教学核心；库存与通知属于配套能力（教学归类，非正式子域划分） | [03](/03-from-requirements-to-domain) |
+| 战略设计 | 限界上下文 | 模型与术语生效的显式边界，同名词在不同边界内含义可以不同 | 主示例是单一订单上下文；Modulith 的 `order` / `inventory` / `notification` 是边界雏形 | [03](/03-from-requirements-to-domain)、[04](/04-spring-modulith-guide) |
+| 战略设计 | 上下文映射 | 不同上下文之间的协作方式，如发布-订阅、公共门面、防腐层 | `OrderCompleted` 事件解耦下游；`InventoryQuery` 提供同步查询；防腐层未实现 | [03](/03-from-requirements-to-domain) |
+| 战术设计 | 实体 / 值对象 | 实体靠身份识别，值对象靠属性识别且不可变 | `OrderItem` 是聚合内实体；`Money` / `Address` 是值对象 | [02](/02-aggregate-domain-events) |
+| 战术设计 | 聚合 / 不变量 | 一致性边界与唯一修改入口，聚合根守护业务不变量 | `Order` 是聚合根，`totalAmount` 与明细必须同步 | [02](/02-aggregate-domain-events) |
+| 战术设计 | 领域服务 / 仓储 / 领域事件 | 跨聚合规则、持久化契约、已发生的事实 | `OrderDomainService`、`OrderRepository`、`OrderEvent` | [02](/02-aggregate-domain-events) |
+| 架构落地 | 依赖倒置 | 高层模块与低层模块都依赖抽象，领域层不依赖技术细节 | `OrderRepository` 接口在 `domain`，`InMemoryOrderRepository` 在 `infrastructure` | [01](/01-ddd-quick-guide) |
+| 架构落地 | 最终一致性 | 跨边界的状态变化不放在同一事务里，由事件驱动逐步收敛 | `EVENT_PUBLICATION` 表 + `@ApplicationModuleListener` 异步投递 | [04](/04-spring-modulith-guide) |
+
 ## 代码地图
 
 | 模块 | 关键类 | 职责 |
