@@ -5,13 +5,14 @@
   --vp-c-brand-3: #64748b;
   --vp-c-brand-soft: rgba(71, 85, 105, 0.12);
   --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(120deg, #1e293b 35%, #94a3b8);
+  --vp-home-hero-name-background: linear-gradient(120deg, #0f172a 35%, #475569);
 }
 
-.dark {
+html.dark {
   --vp-c-brand-1: #94a3b8;
   --vp-c-brand-2: #64748b;
   --vp-c-brand-3: #64748b;
+  --vp-home-hero-name-background: linear-gradient(120deg, #f8fafc 35%, #94a3b8);
 }
 
 /* signature block shell */
