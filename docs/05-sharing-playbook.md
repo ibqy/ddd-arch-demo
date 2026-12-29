@@ -6,7 +6,7 @@
 ## 时间分配与节奏图
 
 ```mermaid
-flowchart LR
+flowchart TB
     P1["0–3 min<br/>破题：依赖指向领域层"] --> P2["3–8 min<br/>一次下单穿过四层"]
     P2 --> P3["8–14 min<br/>聚合根、值对象、状态机、事件"]
     P3 --> P4["14–18 min<br/>五步法从需求反推模型"]
@@ -132,7 +132,7 @@ flowchart LR
 ## 现场演示拓扑
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph A["终端 A：8080 四层主示例"]
         A1["mvn -pl start spring-boot:run"] --> A2["创建 → 查询 → 支付 → 申请退款 → 完成退款"]
         A2 --> A3["GlobalExceptionHandler<br/>重复支付 409 / 找不到订单 400"]

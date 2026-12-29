@@ -165,7 +165,7 @@ stateDiagram-v2
     SHIPPED --> DELIVERED : deliver()
     SHIPPED --> REFUNDING : requestRefund()
     REFUNDING --> REFUNDED : completeRefund()
-    REFUNDING --> SHIPPED : canTransitTo 允许（暂无对应业务方法）
+    REFUNDING --> SHIPPED : canTransitTo 允许（无业务方法）
     DELIVERED --> [*]
     CANCELLED --> [*]
     REFUNDED --> [*]
@@ -275,7 +275,7 @@ public List<OrderEvent> popEvents() {
 **先看手动版理解原理，再看框架版理解工程化**——这是本项目把两种实现放在一起的原因。
 
 ```mermaid
-flowchart LR
+flowchart TB
     A["Order 业务方法<br/>构造 / pay()"] --> B["domainEvents 列表<br/>收集 OrderCreatedEvent / OrderPaidEvent"]
     B --> C["popEvents() 取走并清空"]
     C -. "主示例：生产代码无人调用" .-> D["事件未发布<br/>教学缺口"]
