@@ -26,7 +26,7 @@ export default withMermaid(defineConfig({
   themeConfig: {
     nav: [
       { text: '首页', link: '/' },
-      { text: '演示手册', link: '/05-sharing-playbook' },
+      { text: '分享提纲', link: '/05-sharing-playbook' },
       { text: '学习路径', link: 'https://ibqy.github.io/curriculum' },
       { text: 'GitHub', link: 'https://github.com/ibqy/ddd-arch-demo' }
     ],
@@ -43,7 +43,7 @@ export default withMermaid(defineConfig({
       {
         text: '分享与复盘',
         items: [
-          { text: '05 · 分享演示手册', link: '/05-sharing-playbook' },
+          { text: '05 · 分享提纲', link: '/05-sharing-playbook' },
           { text: '06 · 踩坑记录与常见误区', link: '/06-pitfalls-and-faq' }
         ]
       }

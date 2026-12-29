@@ -141,5 +141,5 @@ flowchart TB
 ---
 
 <p align="center">
-  ← 返回 <a href="/">首页</a> · <a href="/05-sharing-playbook">分享演示手册</a>
+  ← 返回 <a href="/">首页</a> · <a href="/05-sharing-playbook">分享提纲</a>
 </p>

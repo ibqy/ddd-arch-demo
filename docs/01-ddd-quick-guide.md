@@ -127,6 +127,18 @@ DDD 的战术构件最终要回答一个问题：**业务行为放在哪里**。
 
 本仓库采取的是更严格的一档：[domain/pom.xml](../domain/pom.xml) 只声明 `common`，连 `jakarta.validation` 和 Lombok 都没有引入；[OrderDomainService](../domain/src/main/java/com/xb/ddd/domain/service/OrderDomainService.java) 由启动层 [DomainConfig](../start/src/main/java/com/xb/ddd/start/DomainConfig.java) 以 `@Bean` 注册，从而完全不含 Spring 注解。
 
+### 7. AI 时代的新变量：DDD 从「锦上添花」变成「护栏」
+
+以下为方法论推论，不是本仓库可测的代码事实；文中不引用未经核实的统计或外部报告。
+
+当 AI 编码工具把「写出一段能跑的代码」的成本大幅压低，系统的主要风险随之从「写不出来」转向「写得太快、边界失守」。三个变化最值得警惕：
+
+1. **规则复制变容易**：同一条「支付后不能重复退款」的判断，可以在 Controller、Service、定时任务、消息消费者里各自生成一遍，且每一份看起来都合理。DDD 的应对是把规则收敛到聚合根与状态机，让业务不变量只有一处定义（本仓库对应 [Order](../domain/src/main/java/com/xb/ddd/domain/model/order/Order.java) 与 [OrderStatus](../domain/src/main/java/com/xb/ddd/domain/model/shared/OrderStatus.java)）。
+2. **边界模糊变隐蔽**：代码量增长后，模块之间若只靠口头约定，依赖会迅速交叉。DDD 的应对是依赖倒置配合可执行的结构测试，把「谁可以依赖谁」变成构建期就能验证的约束（本仓库对应 [domain/pom.xml](../domain/pom.xml) 与 [ModularityTests](../modulith/src/test/java/com/xb/modulith/ModularityTests.java)）。
+3. **审查负担变重**：审查者面对大量看似正确的生成代码，最难判断的不是语法，而是「这段话是否符合业务语义、改了会影响哪些不变量」。通用语言、值对象前置校验与用例级测试，提供了可核对的锚点（本仓库对应 [Money](../domain/src/main/java/com/xb/ddd/domain/model/shared/Money.java)、[OrderModuleTests](../modulith/src/test/java/com/xb/modulith/order/OrderModuleTests.java)）。
+
+因此，AI 时代 DDD 的必要性不是变弱，而是换了一层含义：它不只是「怎么组织代码」的方法，更是「给自动生成的代码立规矩」的护栏。完整的「变化—风险—约束—代码落点」对照见 [首页 · AI 时代，为什么更需要 DDD](/)。需要说明，本仓库并未使用 AI 编码工具，以上属于基于现有代码结构的方法论延伸，与源码事实分开标注。
+
 ## 1. 架构总览
 
 ```mermaid

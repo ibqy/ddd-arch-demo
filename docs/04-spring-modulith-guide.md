@@ -356,5 +356,5 @@ curl http://localhost:8081/api/orders/1
 ---
 
 <p align="center">
-  ← 返回 <a href="/">首页</a> · 上一篇 <a href="/03-from-requirements-to-domain">03 · 从需求到领域模型</a> · 下一篇 <a href="/05-sharing-playbook">05 · 分享演示手册</a>
+  ← 返回 <a href="/">首页</a> · 上一篇 <a href="/03-from-requirements-to-domain">03 · 从需求到领域模型</a> · 下一篇 <a href="/05-sharing-playbook">05 · 分享提纲</a>
 </p>
