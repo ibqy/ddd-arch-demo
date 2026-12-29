@@ -1,7 +1,9 @@
-# 聚合根、值对象与领域事件
+# 02 · 聚合根、值对象与领域事件
 
 > 结论先行：DDD 不是"分四层包"，而是**把业务规则关进领域对象里**。
 > 四层只是外壳，聚合根才是内核。
+
+> **讲解词（可照读）**：上一章我们看了代码的依赖方向，这一章往里走一层，看业务规则到底写在什么地方。概念可以先放一边，大家直接看 Order 这个类：它不是一个装数据的袋子，而是订单全部规则的守门人。什么能改、什么不能改、改完要记什么事件，都由它自己决定。
 
 ## 1. 聚合根：一切业务规则的入口
 
@@ -28,6 +30,72 @@ public Order(Long id, Long userId, Address address, List<OrderItem> items) {
 把计算放进构造函数与业务方法里，冗余就变成了"缓存"，而不是"另一个真相"。
 
 **边界判断**：`OrderItem` 是聚合内的实体，没有独立仓储，外部只能通过 `Order` 访问它；`Order` 与 `OrderItem` 共享同一个生命周期与一致性边界（订单总金额必须在构造时与明细一致）。至于"商品库存"，本示例把它放在 modulith 的 `inventory` 模块中独立管理——库存与订单不是同一个一致性边界。
+
+```mermaid
+classDiagram
+    class Order {
+        +Long id
+        +Long userId
+        +Address address
+        +List~OrderItem~ items
+        +OrderStatus status
+        +Money totalAmount
+        +pay()
+        +ship()
+        +deliver()
+        +cancel()
+        +requestRefund()
+        +completeRefund()
+        +popEvents() List~OrderEvent~
+    }
+    class OrderItem {
+        +Integer seq
+        +Long productId
+        +Money unitPrice
+        +int quantity
+        +subtotal() Money
+    }
+    class Money {
+        +BigDecimal amount
+        +Currency currency
+        +add(Money) Money
+        +multiply(int) Money
+    }
+    class Address {
+        +String province
+        +String city
+        +withDetail(String) Address
+        +sameCity(String) bool
+    }
+    class OrderStatus {
+        <<enumeration>>
+        CREATED
+        PAID
+        SHIPPED
+        DELIVERED
+        CANCELLED
+        REFUNDING
+        REFUNDED
+        +canTransitTo(OrderStatus) bool
+    }
+    class OrderEvent {
+        <<abstract>>
+        +LocalDateTime occurredAt
+    }
+    class OrderRepository {
+        <<interface>>
+        +save(Order)
+        +findById(Long) Optional~Order~
+    }
+    Order *-- "1..*" OrderItem : 聚合内实体
+    Order --> Address : 值对象
+    Order --> Money : 值对象
+    Order --> OrderStatus : 状态机
+    Order ..> OrderEvent : 收集事件
+    OrderRepository ..> Order : 按聚合根持久化
+```
+
+> **讲解词（可照读）**：这张类图把整个订单聚合画在了一起。最中间是 Order 聚合根，它管着一组 OrderItem，同时持有 Address 和 Money 两个值对象，状态交给 OrderStatus 枚举来判断。请注意仓储接口 OrderRepository 的箭头指向 Order，而不是指向 OrderItem：外部只能按整个订单来存取，不存在"单独改一行订单项"的入口。虚线指向 OrderEvent，表示订单在自己内部收集事件，后面再看谁来发布。
 
 ## 2. 状态守卫：两种写法，两种语义
 
@@ -87,6 +155,24 @@ public boolean canTransitTo(OrderStatus target) {
 
 注意 `assertStatus` 与 `transitTo` 两条路径并存：`pay()` / `ship()` / `deliver()` / `cancel()` / `changeAddress()` 用 `assertStatus` 精确匹配起点；`requestRefund()` / `completeRefund()` 用 `transitTo` 委托状态机判断。这也是为什么 `REFUNDING → SHIPPED` 在 `OrderStatus` 中允许，但 `Order` 并没有提供对应业务方法——状态机定义"允许什么"，聚合方法定义"提供什么操作"。
 
+```mermaid
+stateDiagram-v2
+    [*] --> CREATED : new Order(...)
+    CREATED --> PAID : pay()
+    CREATED --> CANCELLED : cancel()
+    PAID --> SHIPPED : ship()
+    PAID --> REFUNDING : requestRefund()
+    SHIPPED --> DELIVERED : deliver()
+    SHIPPED --> REFUNDING : requestRefund()
+    REFUNDING --> REFUNDED : completeRefund()
+    REFUNDING --> SHIPPED : canTransitTo 允许（暂无对应业务方法）
+    DELIVERED --> [*]
+    CANCELLED --> [*]
+    REFUNDED --> [*]
+```
+
+> **讲解词（可照读）**：把刚才那张流转表换成状态图，会更直观。订单从 CREATED 出发，可以支付或者取消；支付之后可以发货或者申请退款；发货之后可以签收或者申请退款；退款中完成退款就到 REFUNDED。右边三个终态不能再流转。这里我想强调一个细节：状态机引擎 `canTransitTo` 允许 REFUNDING 回到 SHIPPED，但 Order 类并没有提供这个方法，因为业务上暂时不需要。状态机定义的是"理论上允许什么"，聚合方法定义的是"系统实际提供什么操作"，两者并不冲突。用 Java 21 的 switch 表达式来写这张表，新增一个状态时编译器会强迫我们补齐每个分支，不会出现漏改的运行时问题。
+
 ## 3. 值对象：把校验前移到类型上
 
 [Money](../domain/src/main/java/com/xb/ddd/domain/model/shared/Money.java) 是一个教科书式的值对象：
@@ -126,6 +212,8 @@ public final class Money {
 > 对比：如果 `Order` 里直接放 `BigDecimal totalAmount`，那么"不能为负""币种一致"这些规则会散落在每个调用点。
 
 `equals` 里用 `amount.compareTo(...) == 0` 而不是 `equals`，因为 `1.0` 与 `1.00` 在 `BigDecimal.equals` 下不相等——这是金额比较最经典的坑。
+
+> **讲解词（可照读）**：值对象解决的是"primitive obsession"，也就是拿基本类型硬凑业务概念的问题。如果 Order 里直接放一个 BigDecimal totalAmount，那么"金额不能为负""币种必须一致""1.0 和 1.00 相等"这些规则就会散落到每个调用它的地方。现在把它们收进 Money 这个类，构造函数挡住负数，add 方法挡住币种不一致，equals 用 compareTo 按数值比较、hashCode 用 stripTrailingZeros 保持一致。任何代码只要拿到 Money 类型，就不用再操心这些校验。
 
 ## 4. 领域事件：记录"已经发生的事实"
 
@@ -182,9 +270,20 @@ public List<OrderEvent> popEvents() {
 
 > **练习**：在 `application` 层的 `OrderAppService.payOrder()` 里，`save()` 之后调用 `popEvents()`，把事件交给 `ApplicationEventPublisher` 发布；再写一个监听器记录日志。
 
-而 [Spring Modulith 示例](/02-spring-modulith-guide) 给出了"框架版答案"：`AbstractAggregateRoot.registerEvent()` + `repository.save()` 自动发布 + `@ApplicationModuleListener` 跨模块消费，连失败重投都由 `EVENT_PUBLICATION` 表兜住。
+而 [Spring Modulith 示例](/04-spring-modulith-guide) 给出了"框架版答案"：`AbstractAggregateRoot.registerEvent()` + `repository.save()` 自动发布 + `@ApplicationModuleListener` 跨模块消费，连失败重投都由 `EVENT_PUBLICATION` 表兜住。
 
 **先看手动版理解原理，再看框架版理解工程化**——这是本项目把两种实现放在一起的原因。
+
+```mermaid
+flowchart LR
+    A["Order 业务方法<br/>构造 / pay()"] --> B["domainEvents 列表<br/>收集 OrderCreatedEvent / OrderPaidEvent"]
+    B --> C["popEvents() 取走并清空"]
+    C -. "主示例：生产代码无人调用" .-> D["事件未发布<br/>教学缺口"]
+    C ==> E["练习：OrderAppService 调用<br/>ApplicationEventPublisher"]
+    E -. "框架版答案" .-> F["04 · Spring Modulith<br/>registerEvent + EVENT_PUBLICATION"]
+```
+
+> **讲解词（可照读）**：这一页是整套课件里我最想让大家记住的设计取舍。主示例里，Order 在构造和支付时会把事件放进自己的 domainEvents 列表，popEvents 负责取走并清空，避免重复发布。但是生产代码里没有任何地方调用 popEvents，只有单元测试调用它。这不是漏写，而是故意留的练习：先看清楚"收集"和"发布"其实是两件事，再去第四章看 Spring Modulith 怎么用注册事件和 EVENT_PUBLICATION 表把发布、失败重投一次补齐。
 
 ## 5. 仓储倒置：接口在领域，实现在基础设施
 
@@ -249,6 +348,8 @@ public void requestRefund(Long id) {
 
 > 本项目 `OrderDomainService` 目前只是转发调用，因为退款还没涉及"支付聚合"。等你要实现"退款金额不能超过已支付金额"时，它才真正有存在意义。
 
+> **讲解词（可照读）**：应用服务最容易犯的错误，是把业务判断写进编排流程。这里有个很简单的自检办法：打开 OrderAppService，看看里面有没有业务规则的 if。createOrder 的四步依次是装配值对象、创建订单项、创建聚合根、持久化和转 DTO，没有规则判断；requestRefund 也只是加载订单、委托领域服务、再保存。至于规则该放在聚合根还是领域服务，标准只有一条：只涉及单个聚合内部的放聚合根，涉及多个聚合的放领域服务。
+
 ## 7. 怎么验证领域模型写对了
 
 领域层零框架依赖，测试可以非常轻：
@@ -278,6 +379,8 @@ void 已取消订单不能支付() {
 
 > 这些测试都在 `start` 模块中，但除 `OrderAppServiceTest` 外不需要启动 Spring 上下文——这正是领域层零框架依赖的直接收益。
 
+> **讲解词（可照读）**：最后给一个可以当场验证的判断标准：如果测一条业务规则需要启动 Spring 容器、需要连数据库，那么这条规则大概率放错层了。看一下 start 模块的 59 个测试，其中 MoneyTest、AddressTest、OrderItemTest、OrderTest 都是纯 JUnit，一毫秒级就能跑完，不需要任何框架上下文。这不是测试写得巧，而是领域模型本身就没有依赖框架。"}
+
 ## 8. 小结
 
 | 概念 | 本项目落点 | 记住一句话 |
@@ -289,4 +392,4 @@ void 已取消订单不能支付() {
 | 仓储倒置 | `OrderRepository` | 接口在 domain，实现在 infra |
 | 应用服务 | `OrderAppService` | 编排不含规则 |
 
-> 下一课：[04 · 从需求到领域模型](/04-from-requirements-to-domain) —— 按五步法，把"退款"需求一步步落成领域模型。
+> 下一课：[03 · 从需求到领域模型](/03-from-requirements-to-domain) —— 按五步法，把"退款"需求一步步落成领域模型。

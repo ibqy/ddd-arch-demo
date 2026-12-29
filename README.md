@@ -19,7 +19,7 @@
 > **interfaces → application → domain → infrastructure**，每一层职责清晰、单向依赖。
 >
 > 另含 [Spring Modulith](modulith) 对照示例：同一业务按**业务能力**组织为
-> order / inventory / notification 三个模块（[模块化指南](docs/02-spring-modulith-guide.md)）。
+> order / inventory / notification 三个模块（[模块化指南](docs/04-spring-modulith-guide.md)）。
 
 ## 架构图
 

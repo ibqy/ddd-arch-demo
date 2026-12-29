@@ -3,6 +3,8 @@
 > 这一页只收"代码里真实发生过、能查到证据"的坑。
 > 每条按「现象 → 根因 → 证据 → 结论」写；工程建议会单独标注，不与代码事实混淆。
 
+> **讲解词（可照读）**：前面几章讲的是设计，这一页讲工程落地时真正踩过的坑。每一条都能在代码注释或提交记录里找到证据，不是凭经验编的。我挑两条最有代表性的演示时展开，其余留给大家复盘时对照。
+
 ## 1. `BigDecimal` 判等：`1.0` 不等于 `1.00`
 
 - **现象**：金额值对象的相等性测试容易失败。
@@ -29,7 +31,7 @@
 - **现象**：业务方法往 `domainEvents` 加事件，但运行应用后没有任何下游收到。
 - **根因**：主示例的生产代码没有调用 `popEvents()`；全仓库只有 `OrderTest` 调用它做断言。
 - **证据**：[Order.java](../domain/src/main/java/com/xb/ddd/domain/model/order/Order.java) 的 `popEvents()`、[OrderTest.java](../start/src/test/java/com/xb/ddd/OrderTest.java) 的 `popEvents_returnsAndClears` / `pay_publishesOrderPaidEvent`。
-- **结论**：这是刻意保留的教学缺口。要补发布，在 `OrderAppService` 中 `save()` 之后取事件并交给 `ApplicationEventPublisher`；要工程化，看 [02 · Spring Modulith](/02-spring-modulith-guide) 的 `registerEvent()` + `EVENT_PUBLICATION`。
+- **结论**：这是刻意保留的教学缺口。要补发布，在 `OrderAppService` 中 `save()` 之后取事件并交给 `ApplicationEventPublisher`；要工程化，看 [04 · Spring Modulith](/04-spring-modulith-guide) 的 `registerEvent()` + `EVENT_PUBLICATION`。
 
 ## 5. `@ApplicationModuleListener` 是异步，不是同步
 
@@ -45,6 +47,21 @@
 - **证据**：[OrderModuleTests.java](../modulith/src/test/java/com/xb/modulith/order/OrderModuleTests.java) 顶部「踩坑记录（2026-10-20 修复）」及 `@TestPropertySource(properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "spring.sql.init.mode=never"})`；commit `4ab7e9a`。
 - **结论**：测试数据自备是隔离性的基本要求，不能依赖其他测试留下的表结构。
 
+```mermaid
+flowchart TD
+    A["全量运行 mvn verify"] --> B["IntegrationTests 先启动<br/>共享具名内存库 jdbc:h2:mem:modulith"]
+    B --> C["Hibernate 建好 STOCK_ITEM 表"]
+    C --> D["OrderModuleTests 切片上下文运行<br/>覆盖 ddl-auto 不建表"]
+    D --> E["data.sql 仍执行 INSERT"]
+    E --> F["全量跑碰巧通过（假绿）"]
+    G["单独运行 OrderModuleTests"] --> H["没有前置测试建表"]
+    H --> I["data.sql 执行失败<br/>Table STOCK_ITEM not found"]
+    F --> J["修复：@TestPropertySource<br/>强制 create-drop + sql.init.mode=never"]
+    I --> J
+```
+
+> **讲解词（可照读）**：这个坑最值得讲，因为它不是功能 bug，而是测试隔离性问题。OrderModuleTests 单独跑必失败，报 STOCK_ITEM 表不存在；全量跑却能过。根因是同 JVM 里先跑的集成测试已经在共享的具名内存库里建好了表，切片测试自己不建表，却碰巧捡到了别人建的表。修复方式是用 @TestPropertySource 显式强制建表并跳过 data.sql，让这个测试自己准备自己需要的数据。
+
 ## 7. `data.sql` 需要幂等保护
 
 - **现象**：模块切片测试与完整应用上下文共享同一个具名内存库，`data.sql` 可能被执行多次。
@@ -59,6 +76,17 @@
 - **证据**：[OrderAppService.java](../application/src/main/java/com/xb/ddd/application/service/OrderAppService.java) 的 `new BizException(404, "订单不存在")`；[GlobalExceptionHandler.java](../interfaces/src/main/java/com/xb/ddd/interfaces/controller/GlobalExceptionHandler.java) 的 `handleBizException`。
 - **结论**：这是当前实现的行为，分享时被问到可以直接说明，不要把它当成标准 REST 404 来演示。
 
+```mermaid
+flowchart TD
+    T["订单服务抛出异常"] --> V{"@Valid 校验失败?"}
+    V -- 是 --> R400A["HTTP 400 校验错误"]
+    V -- 否 --> W{"异常类型"}
+    W -- "BizException(404, ...)" --> R400B["HTTP 400<br/>body.code=404"]
+    W -- "IllegalStateException" --> R409["HTTP 409"]
+```
+
+> **讲解词（可照读）**：把异常映射画成图，这个取舍就一目了然了。校验失败和 BizException 都走 400，只有状态守卫抛出的 IllegalStateException 走 409。BizException 里的 404 只是响应体里的业务码，不是 HTTP 状态码。现场如果被问到为什么查不到订单不返回 404，我们可以直接指着这张图说明当前实现和后续可以改进的点。
+
 ## 9. 容易混淆的两组概念
 
 | 易混点 | 本仓库事实 |
@@ -72,9 +100,21 @@
 
 > 以下不是代码事实，是基于当前实现给出的生产化提醒，本示例均未实现。
 
+```mermaid
+flowchart LR
+    P["EVENT_PUBLICATION 记录"] --> D1["第 1 次投递：扣库存"]
+    D1 --> C{"监听器成功?"}
+    C -- 否 --> R["记录保留，重启后重投"]
+    R --> D2["第 2 次投递：可能再次扣库存"]
+    C -- 是 --> OK["标记完成"]
+    D2 -. "示例未实现幂等，生产需补" .-> WARN["重复副作用风险"]
+```
+
 1. **事件重投的幂等性**：`EVENT_PUBLICATION` 保证"至少一次"投递，不保证"恰好一次"。若监听器承担扣库存等有副作用的操作，生产环境需要按事件 ID 做幂等表或唯一约束，避免重复扣减。
 2. **真实持久化与事务边界**：主示例用 `ConcurrentHashMap`，`@Transactional` 没有实际数据库事务支撑；替换 JPA/MyBatis 后应重新评估聚合保存时机与事件发布时机。
 3. **并发下的状态流转**：`Order.status` 与 `Order.pay()` 等方法没有显式加锁或乐观锁；当前内存实现下 `assertStatus` 与状态赋值不是原子操作，高并发场景需要版本号或数据库条件更新。
+
+> **讲解词（可照读）**：最后这三条属于工程建议，不是本仓库已实现的功能，我特意和前面的代码事实分开。事件发布注册表保证的是"至少一次"投递，不保证"恰好一次"，所以扣库存这种有副作用的监听器在生产环境必须补幂等；主示例用内存 Map 存储，@Transactional 也没有真实数据库事务支撑；另外 Order 的状态判断与赋值目前不是原子操作，高并发场景需要乐观锁或数据库条件更新。把这些边界说清楚，比把教学项目吹成生产方案更负责任。
 
 ---
 

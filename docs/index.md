@@ -37,18 +37,29 @@ features:
     details: DDD 版 8080 / Modulith 版 8081 同时运行，同一场景两种风格对比
 ---
 
-## 循序渐进 · 课程结构
+## 循序渐进 · 学习路线
 
-按下列顺序阅读；文件名保留原有编号，避免已分享的外部链接失效。
+```mermaid
+flowchart LR
+    C01["01 · 四层架构<br/>依赖方向与调用链"] --> C02["02 · 领域内核<br/>聚合根 / 值对象 / 状态机"]
+    C02 --> C03["03 · 建模演练<br/>从需求到领域模型"]
+    C03 --> C04["04 · Modulith 对照<br/>按业务能力切分"]
+    C04 --> C05["05 · 演示手册<br/>逐字稿与现场命令"]
+    C04 --> C06["06 · 踩坑复盘<br/>代码与提交证据"]
+```
 
-| 顺序 | 章节 | 主题 | 关键代码 |
-|:---|:---|:---|:---|
-| ① | [01 · DDD 四层架构快速指南](/01-ddd-quick-guide) | 一次下单穿过四层、依赖倒置实证、首次运行 | `OrderController` / `OrderAppService` / `OrderRepository` |
-| ② | [03 · 聚合根、值对象与领域事件](/03-aggregate-domain-events) | 聚合不变量、值对象、状态机、事件收集 | `Order` / `Money` / `OrderStatus` / `OrderEvent` |
-| ③ | [04 · 从需求到领域模型](/04-from-requirements-to-domain) | 五步法：从"退款"需求长出领域模型 | `OrderDomainService` / `GlobalExceptionHandler` |
-| ④ | [02 · Spring Modulith 对照](/02-spring-modulith-guide) | 按业务能力切分、模块边界验证、事件注册表 | `OrderManagement` / `OrderCompletedListener` / `ModularityTests` |
-| ⑤ | [05 · 分享演示手册](/05-sharing-playbook) | 逐分钟讲解脚本、现场命令、异常速查与 Q&A | — |
-| ⑥ | [06 · 踩坑记录与常见误区](/06-pitfalls-and-faq) | 代码与提交中可查证的真实踩坑 | `Money` / `OrderModuleTests` / `IntegrationTests` |
+按 01 → 06 顺序阅读；此前分享过的旧链接会自动跳转到新地址。
+
+> **讲解词（可照读）**：这份课件按 01 到 06 顺序展开。先看四层依赖方向，再钻进聚合根内部，接着从需求反推建模，然后换 Modulith 视角做对照；第五篇是今晚可以直接照念的演示手册，第六篇收真实踩坑记录。
+
+| 章节 | 主题 | 关键代码 |
+|:---|:---|:---|
+| [01 · DDD 四层架构快速指南](/01-ddd-quick-guide) | 一次下单穿过四层、依赖倒置实证、首次运行 | `OrderController` / `OrderAppService` / `OrderRepository` |
+| [02 · 聚合根、值对象与领域事件](/02-aggregate-domain-events) | 聚合不变量、值对象、状态机、事件收集 | `Order` / `Money` / `OrderStatus` / `OrderEvent` |
+| [03 · 从需求到领域模型](/03-from-requirements-to-domain) | 五步法：从"退款"需求长出领域模型 | `OrderDomainService` / `GlobalExceptionHandler` |
+| [04 · Spring Modulith 对照](/04-spring-modulith-guide) | 按业务能力切分、模块边界验证、事件注册表 | `OrderManagement` / `OrderCompletedListener` / `ModularityTests` |
+| [05 · 分享演示手册](/05-sharing-playbook) | 逐分钟讲解脚本、现场命令、异常速查与 Q&A | — |
+| [06 · 踩坑记录与常见误区](/06-pitfalls-and-faq) | 代码与提交中可查证的真实踩坑 | `Money` / `OrderModuleTests` / `IntegrationTests` |
 
 > 分享前建议直接打开 [05 · 分享演示手册](/05-sharing-playbook)。
 

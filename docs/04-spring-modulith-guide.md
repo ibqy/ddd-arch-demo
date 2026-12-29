@@ -1,7 +1,9 @@
-# Spring Modulith 模块化指南
+# 04 · Spring Modulith 模块化指南
 
 > 与主示例（四层架构）对照阅读：[01 · DDD 四层架构快速指南](/01-ddd-quick-guide) 按**技术分层**组织代码，本模块按**业务能力**组织代码——同一个业务，两种切法。
-> 建议先读完 [03 · 聚合根、值对象与领域事件](/03-aggregate-domain-events) 和 [04 · 从需求到领域模型](/04-from-requirements-to-domain) 再进入本篇。
+> 建议先读完 [02 · 聚合根、值对象与领域事件](/02-aggregate-domain-events) 和 [03 · 从需求到领域模型](/03-from-requirements-to-domain) 再进入本篇。
+
+> **讲解词（可照读）**：前三章我们看的是按技术角色切分：接口、应用、领域、基础设施。这一章换一个视角，按业务能力切分，也就是订单归订单、库存归库存、通知归通知。同一个电商下单场景，两种切法摆在一起，大家就能看清 DDD 的边界思想既可以用在类之间，也可以用在模块之间。
 
 ## 为什么需要模块化？
 
@@ -70,6 +72,21 @@ com.xb.modulith                     ← 主类位置（应用根包）
 > 两者不冲突：模块内部依然可以用四层思想（`internal` 里放聚合根就是领域层职责）。
 > **先按业务切大块，再在大块内按技术切小块**，是常见组合。
 
+```mermaid
+flowchart LR
+    subgraph BYLAYER["按技术分层（01 主示例）"]
+        direction TB
+        L1["interfaces"] --> L2["application"] --> L3["domain"] --> L4["infrastructure"]
+    end
+    subgraph BYBIZ["按业务能力（04 Modulith 示例）"]
+        direction TB
+        B1["order 模块<br/>Controller + 门面 + 聚合 + 仓储"] --> B2["inventory 模块<br/>监听器 + 库存聚合"]
+        B1 --> B3["notification 模块<br/>通知监听器"]
+    end
+```
+
+> **讲解词（可照读）**：左边是第一章的四层架构，横着切：所有接口在一个 Maven 模块，所有应用服务在一个模块，所有领域对象在一个模块，业务变多以后，这些模块会越来越大。右边是本章的切法，竖着切：订单相关的 Controller、门面、聚合、仓储都在 order 包里，库存相关的都在 inventory 包里。两种切法不冲突，模块内部照样可以分出接口、应用、领域、基础设施的职责。项目小的时候左边更直观；业务线和团队多了以后，右边更容易防止互相侵入。"}
+
 ## 模块一览
 
 | 模块 | 角色 | 公共 API（根包） | 内部实现（internal/） |
@@ -77,6 +94,30 @@ com.xb.modulith                     ← 主类位置（应用根包）
 | **order** | 事件发布方 | `OrderController`、`OrderManagement`、`OrderCompleted`、`OrderDetails` | `Order`、`OrderStatus`、`OrderRepository` |
 | **inventory** | 事件消费方 | `OrderCompletedListener`、`InventoryQuery` | `StockItem`、`StockRepository` |
 | **notification** | 纯观察者 | `OrderCompletedNotifier` | — |
+
+```mermaid
+flowchart TB
+    subgraph MOD["com.xb.modulith（应用根包）"]
+        subgraph O["order 订单模块"]
+            OPUB["公共 API 根包<br/>OrderController / OrderManagement<br/>OrderCompleted / OrderDetails"]
+            OINT["internal 内部实现<br/>Order / OrderStatus / OrderRepository"]
+            OPUB --> OINT
+        end
+        subgraph I["inventory 库存模块"]
+            IPUB["公共 API 根包<br/>OrderCompletedListener / InventoryQuery"]
+            IINT["internal 内部实现<br/>StockItem / StockRepository"]
+            IPUB --> IINT
+        end
+        subgraph N["notification 通知模块"]
+            NPUB["OrderCompletedNotifier"]
+        end
+    end
+    OPUB == "发布 OrderCompleted 事件" ==> IPUB
+    OPUB == "发布 OrderCompleted 事件" ==> NPUB
+    IPUB -. "查询库存走公共门面" .-> OPUB
+```
+
+> **讲解词（可照读）**：这张图里每个业务模块都分成两层：根包是公共 API，internal 是藏起来的内部实现。订单模块通过 OrderCompleted 事件通知库存和通知模块，所以发布方不需要知道谁在监听。跨模块如果需要同步查询，就走公共门面，例如 InventoryQuery，不允许伸手进别人的 internal。Spring Modulith 的 verify 方法会把这条规则变成一条自动化测试，谁越界谁红灯。
 
 ## 核心概念
 
@@ -90,15 +131,18 @@ com.xb.modulith                     ← 主类位置（应用根包）
 - **internal/ 子包**中的类型对外隐藏：其他模块引用它 → `verify()` 失败
 - 想读别人的数据？敲正门（公共门面），不要伸手进 internal 抽屉
 
-### 3. @ApplicationModuleListener：三合一注解
+### 3. @ApplicationModuleListener：组合注解
 
 ```java
-@ApplicationModuleListener   // = @EventListener
-void on(OrderCompleted event) //   + AFTER_COMMIT（主事务提交后才执行）
-                              //   + REQUIRES_NEW（独立新事务执行）
+@ApplicationModuleListener   // 事件监听 + AFTER_COMMIT（主事务提交后）
+void on(OrderCompleted event) // + REQUIRES_NEW（独立新事务）+ @Async（异步执行）
 ```
 
+> 以 [IntegrationTests.java](../modulith/src/test/java/com/xb/modulith/IntegrationTests.java) 的 2026-10-15 修正说明为准：该注解等价于 `@Async` + `@Transactional(REQUIRES_NEW)` + `@TransactionalEventListener(AFTER_COMMIT)`，监听器在**异步线程**中执行。
+
 为什么这么设计？订单事务成功提交前，扣库存毫无意义；而扣库存失败也不该回滚订单——失败的投递由事件注册表兜底。
+
+> **讲解词（可照读）**：这个注解是整套 Modulith 示例最关键的一行。它同时做了几件事：监听 OrderCompleted 事件、等订单事务真正提交后才触发、在独立的新事务里执行、并且是异步的。所以订单没提交成功时不会误扣库存，扣库存失败也不会把已经提交的订单回滚掉；未完成投递由 EVENT_PUBLICATION 表记录，重启后自动重投。正因为是异步的，现场演示完成订单后要稍等一下再查库存，集成测试里也用了 5 秒有界轮询。
 
 ### 4. 事件发布注册表（Event Publication Registry）
 
@@ -108,6 +152,35 @@ void on(OrderCompleted event) //   + AFTER_COMMIT（主事务提交后才执行�
 
 > 对照主示例的教学缺口：那边 `Order.popEvents()` 收集了领域事件却无人发布；
 > 这边 `AbstractAggregateRoot.registerEvent()` + 注册表补全了"事件从产生到可靠送达"的完整链路。
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as 客户端
+    participant C as OrderController
+    participant M as OrderManagement
+    participant O as Order 聚合根
+    participant DB as H2 数据库 + EVENT_PUBLICATION
+    participant INV as inventory 监听器（异步）
+    participant NOT as notification 监听器（异步）
+
+    Client->>C: POST /api/orders/1/complete
+    C->>M: complete(1)
+    M->>O: complete()
+    O->>O: 断言 PLACED，改为 COMPLETED
+    O->>O: registerEvent(OrderCompleted)
+    M->>DB: repository.save(order)
+    DB->>DB: 事务提交，写入 EVENT_PUBLICATION 记录
+    M-->>C: 返回（此时监听器可能尚未执行完）
+    C-->>Client: HTTP 200
+    DB -->> INV: AFTER_COMMIT + 独立事务 + 异步投递
+    INV->>DB: StockItem.decrease(quantity)
+    DB -->> NOT: AFTER_COMMIT + 独立事务 + 异步投递
+    NOT->>NOT: 打印通知日志
+    INV-->>DB: 投递成功，标记 EVENT_PUBLICATION 完成
+```
+
+> 强调一次：`complete()` 返回不代表库存已经扣完。监听器是异步执行，现场查 H2 控制台时若还没变化，刷新一次即可；[IntegrationTests.java](../modulith/src/test/java/com/xb/modulith/IntegrationTests.java) 也采用 5 秒有界轮询等待最终一致。
 
 ## 三个演示点
 
@@ -125,6 +198,8 @@ void verifiesModularStructure() {
 试一试：在 `inventory` 的监听器里 import `com.xb.modulith.order.internal.Order`，
 再跑这个测试——它会明确告诉你哪个包违规引用了哪个模块。
 架构约束从"口头约定"变成"CI 里的红灯"。
+
+> **讲解词（可照读）**：这三个演示点分别对应架构约束的三个层次。第一个演示点是边界守护，我们把 verify 放进测试，等于把"不许跨模块碰 internal"从口头约定变成 CI 里的红灯，现场甚至可以故意加一行 import 让大家看它怎么报错。"}
 
 ### 演示点 ②：模块切片测试 —— [OrderModuleTests.java](../modulith/src/test/java/com/xb/modulith/order/OrderModuleTests.java)
 
@@ -146,6 +221,8 @@ class OrderModuleTests {
 
 inventory / notification 的监听器**不会**被启动——测"订单发事件"，不需要真的扣库存。
 
+> **讲解词（可照读）**：第二个演示点是模块切片测试，@ApplicationModuleTest 只引导 order 模块，框架还会用 PublishedEvents 帮我们捕获并断言 OrderCompleted 恰好发了一次。这样测"订单会不会发事件"的时候，不需要把库存和通知模块一起拉起来，测试更快也更隔离。"}
+
 ### 演示点 ③：全流程集成 —— [IntegrationTests.java](../modulith/src/test/java/com/xb/modulith/IntegrationTests.java)
 
 ```java
@@ -161,6 +238,8 @@ assertThat(inventory.currentAmount("SKU-001")).isEqualTo(before - 3);
 ```
 
 > **重要修正（2026-10-15）**：`@ApplicationModuleListener` 的语义是 `@Async` + `@Transactional(REQUIRES_NEW)` + `@TransactionalEventListener(AFTER_COMMIT)`，即**异步执行**。因此 `complete()` 返回时不能假定库存已扣完；集成测试用有界轮询等待最终一致，而不是立即断言。详情见 `IntegrationTests.java` 顶部修正说明。
+
+> **讲解词（可照读）**：第三个演示点是全链路集成，下单、完成、扣库存一次跑通。这里有个真实的踩坑值得讲：早期测试在 complete 之后立刻断言库存，结果不稳定。根因就是监听器是异步的，而不是同步的。2026 年 10 月已经修正为 5 秒有界轮询，每 50 毫秒检查一次。这个坑也提醒我们，写异步事件驱动的测试时，必须先确认执行语义，再决定怎么断言。"}
 
 ## 快速启动
 
@@ -226,5 +305,5 @@ curl http://localhost:8081/api/orders/1
 ---
 
 <p align="center">
-  ← 返回 <a href="/">首页</a> · 上一篇 <a href="/04-from-requirements-to-domain">04 · 从需求到领域模型</a> · 下一篇 <a href="/05-sharing-playbook">05 · 分享演示手册</a>
+  ← 返回 <a href="/">首页</a> · 上一篇 <a href="/03-from-requirements-to-domain">03 · 从需求到领域模型</a> · 下一篇 <a href="/05-sharing-playbook">05 · 分享演示手册</a>
 </p>

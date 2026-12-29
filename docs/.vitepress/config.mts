@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitepress'
+import { withMermaid } from 'vitepress-plugin-mermaid'
 
-export default defineConfig({
+export default withMermaid(defineConfig({
   lang: 'zh-CN',
   title: 'DDD 架构教学',
   description: '以电商订单场景演示 DDD 四层架构与 Spring Modulith 对照实现',
@@ -34,9 +35,9 @@ export default defineConfig({
         text: '循序渐进 · 教学路线',
         items: [
           { text: '01 · DDD 四层架构快速指南', link: '/01-ddd-quick-guide' },
-          { text: '03 · 聚合根、值对象与领域事件', link: '/03-aggregate-domain-events' },
-          { text: '04 · 从需求到领域模型', link: '/04-from-requirements-to-domain' },
-          { text: '02 · Spring Modulith 对照', link: '/02-spring-modulith-guide' }
+          { text: '02 · 聚合根、值对象与领域事件', link: '/02-aggregate-domain-events' },
+          { text: '03 · 从需求到领域模型', link: '/03-from-requirements-to-domain' },
+          { text: '04 · Spring Modulith 对照', link: '/04-spring-modulith-guide' }
         ]
       },
       {
@@ -63,5 +64,15 @@ export default defineConfig({
       message: '个人教学项目 · 代码可跑 · 注释记录设计取舍',
       copyright: 'Copyright © 2026 ibqy'
     }
+  },
+  mermaid: {
+    theme: 'base',
+    themeVariables: {
+      primaryColor: '#e2e8f0',
+      primaryTextColor: '#1e293b',
+      primaryBorderColor: '#64748b',
+      lineColor: '#64748b',
+      fontSize: '14px'
+    }
   }
-})
+}))
