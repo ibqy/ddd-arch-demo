@@ -41,17 +41,20 @@ features:
 
 ```mermaid
 flowchart TB
-    subgraph ROW1["理解与建模"]
+    subgraph R1["理解架构"]
         direction LR
         C01["01 · 四层架构<br/>依赖方向与调用链"] --> C02["02 · 领域内核<br/>聚合根 / 值对象 / 状态机"]
-        C02 --> C03["03 · 建模演练<br/>从需求到领域模型"]
     end
-    subgraph ROW2["对照与分享"]
+    subgraph R2["建模与对照"]
         direction LR
-        C04["04 · Modulith 对照<br/>按业务能力切分"] --> C05["05 · 演示手册<br/>逐字稿与现场命令"]
-        C04 --> C06["06 · 踩坑复盘<br/>代码与提交证据"]
+        C03["03 · 建模演练<br/>从需求到领域模型"] --> C04["04 · Modulith 对照<br/>按业务能力切分"]
     end
-    C03 --> C04
+    subgraph R3["分享与复盘"]
+        direction LR
+        C05["05 · 演示手册<br/>逐字稿与现场命令"] --> C06["06 · 踩坑复盘<br/>代码与提交证据"]
+    end
+    C02 --> C03
+    C04 --> C05
 ```
 
 按 01 → 06 顺序阅读；此前分享过的旧链接会自动跳转到新地址。

@@ -33,6 +33,7 @@ public Order(Long id, Long userId, Address address, List<OrderItem> items) {
 
 ```mermaid
 classDiagram
+    direction TB
     class Order {
         +Long id
         +Long userId
@@ -157,6 +158,7 @@ public boolean canTransitTo(OrderStatus target) {
 
 ```mermaid
 stateDiagram-v2
+    direction TB
     [*] --> CREATED : new Order(...)
     CREATED --> PAID : pay()
     CREATED --> CANCELLED : cancel()
@@ -171,7 +173,7 @@ stateDiagram-v2
     REFUNDED --> [*]
 ```
 
-> **讲解词（可照读）**：把刚才那张流转表换成状态图，会更直观。订单从 CREATED 出发，可以支付或者取消；支付之后可以发货或者申请退款；发货之后可以签收或者申请退款；退款中完成退款就到 REFUNDED。右边三个终态不能再流转。这里我想强调一个细节：状态机引擎 `canTransitTo` 允许 REFUNDING 回到 SHIPPED，但 Order 类并没有提供这个方法，因为业务上暂时不需要。状态机定义的是"理论上允许什么"，聚合方法定义的是"系统实际提供什么操作"，两者并不冲突。用 Java 21 的 switch 表达式来写这张表，新增一个状态时编译器会强迫我们补齐每个分支，不会出现漏改的运行时问题。
+> **讲解词（可照读）**：把刚才那张流转表换成状态图，会更直观。订单从 CREATED 出发，可以支付或者取消；支付之后可以发货或者申请退款；发货之后可以签收或者申请退款；退款中完成退款就到 REFUNDED。最下面三个终态不能再流转。这里我想强调一个细节：状态机引擎 `canTransitTo` 允许 REFUNDING 回到 SHIPPED，但 Order 类并没有提供这个方法，因为业务上暂时不需要。状态机定义的是"理论上允许什么"，聚合方法定义的是"系统实际提供什么操作"，两者并不冲突。用 Java 21 的 switch 表达式来写这张表，新增一个状态时编译器会强迫我们补齐每个分支，不会出现漏改的运行时问题。
 
 ## 3. 值对象：把校验前移到类型上
 
@@ -379,7 +381,7 @@ void 已取消订单不能支付() {
 
 > 这些测试都在 `start` 模块中，但除 `OrderAppServiceTest` 外不需要启动 Spring 上下文——这正是领域层零框架依赖的直接收益。
 
-> **讲解词（可照读）**：最后给一个可以当场验证的判断标准：如果测一条业务规则需要启动 Spring 容器、需要连数据库，那么这条规则大概率放错层了。看一下 start 模块的 59 个测试，其中 MoneyTest、AddressTest、OrderItemTest、OrderTest 都是纯 JUnit，一毫秒级就能跑完，不需要任何框架上下文。这不是测试写得巧，而是领域模型本身就没有依赖框架。"}
+> **讲解词（可照读）**：最后给一个可以当场验证的判断标准：如果测一条业务规则需要启动 Spring 容器、需要连数据库，那么这条规则大概率放错层了。看一下 start 模块的 59 个测试，其中 MoneyTest、AddressTest、OrderItemTest、OrderTest 都是纯 JUnit，一毫秒级就能跑完，不需要任何框架上下文。这不是测试写得巧，而是领域模型本身就没有依赖框架。
 
 ## 8. 小结
 

@@ -101,7 +101,7 @@ flowchart TD
 > 以下不是代码事实，是基于当前实现给出的生产化提醒，本示例均未实现。
 
 ```mermaid
-flowchart LR
+flowchart TB
     P["EVENT_PUBLICATION 记录"] --> D1["第 1 次投递：扣库存"]
     D1 --> C{"监听器成功?"}
     C -- 否 --> R["记录保留，重启后重投"]

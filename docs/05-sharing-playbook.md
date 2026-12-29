@@ -74,7 +74,7 @@ flowchart TB
 >
 > 先说聚合根。Order 里的 totalAmount 是一个冗余字段，冗余本身不可怕，可怕的是有人绕过领域方法直接改它。这里构造函数用 reduce 从明细推导总额，而且把 items 包成不可变列表，所以"明细和总额两个真相"这个问题被从源头挡住了。
 >
-> 再说状态机。请看这张状态图，订单从 CREATED 出发可以支付或取消，支付后可以发货或申请退款，发货后可以签收或申请退款，退款中完成退款就到 REFUNDED，右边三个是终态。所有这些规则集中在 OrderStatus.canTransitTo 一个 switch 表达式里。用 Java 21 的 switch 表达式有一个工程上的好处：将来新增一个状态，编译器会强迫我们补齐每个分支，不会漏改。
+> 再说状态机。请看这张状态图，订单从 CREATED 出发可以支付或取消，支付后可以发货或申请退款，发货后可以签收或申请退款，退款中完成退款就到 REFUNDED，最下面三个是终态。所有这些规则集中在 OrderStatus.canTransitTo 一个 switch 表达式里。用 Java 21 的 switch 表达式有一个工程上的好处：将来新增一个状态，编译器会强迫我们补齐每个分支，不会漏改。
 >
 > 再说值对象。Money 用 compareTo 判等、用 stripTrailingZeros 算 hashCode，解决的是 BigDecimal 里 1.0 和 1.00 不相等这个经典坑；构造函数挡住负数，add 方法挡住币种不一致。把这些规则收进 Money 类型以后，任何调用方都不必再重复写校验。
 >

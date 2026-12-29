@@ -138,28 +138,25 @@ public void requestRefund(Long id) {
 sequenceDiagram
     autonumber
     actor Client as 客户端
-    participant C as OrderController
-    participant A as OrderAppService
-    participant D as OrderDomainService
-    participant O as Order 聚合根
-    participant R as OrderRepository
-    participant H as GlobalExceptionHandler
+    participant C as Controller
+    participant A as AppService
+    participant D as DomainSvc
+    participant O as Order
+    participant R as Repository
 
     Client->>C: POST /api/orders/1/refund
     C->>A: requestRefund(1)
     A->>R: findById(1)
     alt 订单不存在
         R-->>A: Optional.empty()
-        A-->>H: 抛 BizException(404, 订单不存在)
-        H-->>Client: HTTP 400
+        A-->>Client: BizException(404) → HTTP 400
     else 订单存在
         R-->>A: Order
         A->>D: requestRefund(order)
         D->>O: requestRefund()
-        O->>O: transitTo(REFUNDING) 校验状态机
+        O->>O: transitTo(REFUNDING)
         alt 状态不合法
-            O-->>H: 抛 IllegalStateException
-            H-->>Client: HTTP 409
+            O-->>Client: IllegalStateException → HTTP 409
         else 状态合法
             O-->>D: status = REFUNDING
             A->>R: save(order)

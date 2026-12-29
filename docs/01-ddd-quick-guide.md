@@ -12,29 +12,23 @@
 ```mermaid
 flowchart TB
     subgraph IF["interfaces 接口层"]
-        CTRL["OrderController<br/>HTTP 入口与 @Valid 校验"]
-        EXH["GlobalExceptionHandler<br/>异常到 HTTP 状态码映射"]
+        CTRL["OrderController（HTTP 入口 / @Valid）<br/>GlobalExceptionHandler（异常映射）"]
     end
     subgraph APP["application 应用层"]
-        SVC["OrderAppService<br/>用例编排与事务边界"]
-        DTO["OrderCreateRequest / OrderResponse"]
+        SVC["OrderAppService（用例编排 / 事务边界）<br/>OrderCreateRequest / OrderResponse"]
     end
-    subgraph DOM["domain 领域层（核心）"]
-        AGG["Order 聚合根 + OrderItem 实体"]
-        VO["Address / Money 值对象 + OrderStatus 枚举"]
-        REPOIF["OrderRepository 接口"]
-        DS["OrderDomainService 领域服务"]
-        EVT["OrderEvent / OrderCreatedEvent / OrderPaidEvent"]
+    subgraph DOM["domain 领域层（核心 · 零框架依赖）"]
+        AGG["Order 聚合根 + OrderItem 实体<br/>Address / Money 值对象 · OrderStatus 枚举"]
+        CORE["OrderRepository 接口 · OrderDomainService<br/>OrderEvent / OrderCreatedEvent / OrderPaidEvent"]
+        AGG --- CORE
     end
     subgraph INF["infrastructure 基础设施层"]
         REPOIMPL["InMemoryOrderRepository<br/>ConcurrentHashMap 实现"]
     end
     CTRL --> SVC
     SVC --> AGG
-    SVC --> DS
-    SVC --> REPOIF
-    REPOIF -. 实现 .-> REPOIMPL
-    EXH -. 捕获异常 .-> CTRL
+    SVC --> CORE
+    CORE -. 实现 .-> REPOIMPL
 ```
 
 箭头方向就是代码里的编译期依赖方向：外层指向内层，虚线表示"接口在领域层、实现在基础设施层"的倒置关系。这一点在 Maven 依赖里可以直接验证：[domain/pom.xml](../domain/pom.xml) 只依赖 `common` 一个模块，没有 Spring、JPA、MyBatis。
@@ -49,23 +43,23 @@ flowchart TB
 sequenceDiagram
     autonumber
     actor Client as 客户端
-    participant C as OrderController
-    participant A as OrderAppService
-    participant O as Order 聚合根
-    participant RI as OrderRepository 接口
-    participant IM as InMemoryOrderRepository
+    participant C as Controller
+    participant A as AppService
+    participant O as Order
+    participant RI as 仓储接口
+    participant IM as 内存仓储
 
-    Client->>C: POST /api/orders（JSON）
-    C->>C: @Valid 触发 JSR-303 校验
-    C->>A: createOrder(OrderCreateRequest)
-    A->>A: 装配 Address / OrderItem / Money
-    A->>O: new Order(id, userId, address, items)
-    O->>O: 冻结 items、算 totalAmount、登记 OrderCreatedEvent
+    Client->>C: POST /api/orders
+    C->>C: @Valid 校验
+    C->>A: createOrder(request)
+    A->>A: 装配 Address / Money / OrderItem
+    A->>O: new Order(...)
+    O->>O: 冻结明细、算总额、登记事件
     A->>RI: save(order)
-    RI->>IM: 调用实现类
-    IM->>IM: store.put(order.id(), order)
+    RI->>IM: 调用实现
+    IM->>IM: store.put(...)
     A-->>C: OrderResponse.from(order)
-    C-->>Client: 200 JSON（金额用字符串）
+    C-->>Client: 200 JSON（金额为字符串）
 ```
 
 | 步骤 | 类与方法 | 做了什么 | 不该做什么 |
@@ -101,16 +95,14 @@ sequenceDiagram
 很多资料把"依赖倒置"讲得很抽象，本仓库可以只看两个文件和一个对比图：
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph BAD["没有依赖倒置"]
-        B1["领域层<br/>直接调用 JdbcTemplate / JPA"]
-        B2["数据库实现细节"]
-        B1 --> B2
+        direction TB
+        B1["领域层直接调用 JdbcTemplate / JPA"] --> B2["数据库实现细节"]
     end
     subgraph GOOD["本仓库：依赖倒置"]
-        G1["domain<br/>OrderRepository 接口"]
-        G2["infrastructure<br/>InMemoryOrderRepository"]
-        G2 -->|"implements"| G1
+        direction TB
+        G2["infrastructure · InMemoryOrderRepository"] -->|"implements"| G1["domain · OrderRepository 接口"]
     end
 ```
 
@@ -132,7 +124,7 @@ public class InMemoryOrderRepository implements OrderRepository {
 
 接口在 `domain`，实现在 `infrastructure`。`infrastructure/pom.xml` 虽然声明依赖 `application`（借此传递拿到 `domain`），但它实现的契约属于 `domain`。换数据库时只需替换实现类，领域模型和测试用例一行不用改。
 
-> **讲解词（可照读）**：左边是很多项目里常见的情况，领域代码直接调用数据库 API，于是业务规则和存储技术绑死了。右边是本仓库的做法：领域层只说"我需要一个能保存订单的东西"，也就是 OrderRepository 接口；基础设施层决定"我用 ConcurrentHashMap 来存"。以后要换成 JPA 或 MyBatis，只要新增一个实现类，领域层和测试都不动。这就是依赖倒置在这份代码里的具体落点。
+> **讲解词（可照读）**：上面是很多项目里常见的情况，领域代码直接调用数据库 API，于是业务规则和存储技术绑死了。下面是本仓库的做法：领域层只说"我需要一个能保存订单的东西"，也就是 OrderRepository 接口；基础设施层决定"我用 ConcurrentHashMap 来存"。以后要换成 JPA 或 MyBatis，只要新增一个实现类，领域层和测试都不动。这就是依赖倒置在这份代码里的具体落点。
 
 ## 5. 跑起来，验证你的理解
 

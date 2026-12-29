@@ -118,11 +118,17 @@ export default withMermaid(defineConfig({
       nodeSpacing: 48,
       rankSpacing: 56,
       padding: 12,
-      useMaxWidth: false
+      useMaxWidth: true
     },
     sequence: {
       mirrorActors: false,
-      useMaxWidth: false
+      useMaxWidth: true,
+      actorMargin: 24,
+      messageMargin: 20,
+      diagramMarginX: 16,
+      actorFontSize: '16px',
+      messageFontSize: '16px',
+      noteFontSize: '15px'
     }
   }
 }))

@@ -51,7 +51,7 @@ html.dark {
 
 /* Mermaid 统一浅色画布：避免暗色主题下文字与节点对比度不足 */
 .mermaid { background: #ffffff; border: 1px solid var(--vp-c-divider); border-radius: 10px; padding: 16px 20px; overflow-x: auto; }
-.mermaid svg { max-width: none; height: auto; display: block; margin: 0 auto; }
+.mermaid svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
 .mermaid .label, .mermaid .nodeLabel, .mermaid .edgeLabel, .mermaid .clusterLabel, .mermaid .titleText { color: #0f172a; }
 .mermaid .edgePath .path,
 .mermaid .messageLine0,
