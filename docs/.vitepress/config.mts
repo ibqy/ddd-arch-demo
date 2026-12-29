@@ -25,16 +25,25 @@ export default defineConfig({
   themeConfig: {
     nav: [
       { text: '首页', link: '/' },
+      { text: '演示手册', link: '/05-sharing-playbook' },
       { text: '学习路径', link: 'https://ibqy.github.io/curriculum' },
       { text: 'GitHub', link: 'https://github.com/ibqy/ddd-arch-demo' }
     ],
     sidebar: [
       {
-        text: '教学文档',
+        text: '循序渐进 · 教学路线',
         items: [
-          { text: '01 · DDD 快速指南', link: '/01-ddd-quick-guide' },
-          { text: '02 · Spring Modulith', link: '/02-spring-modulith-guide' },
-          { text: '03 · 聚合根与领域事件', link: '/03-aggregate-domain-events' }
+          { text: '01 · DDD 四层架构快速指南', link: '/01-ddd-quick-guide' },
+          { text: '03 · 聚合根、值对象与领域事件', link: '/03-aggregate-domain-events' },
+          { text: '04 · 从需求到领域模型', link: '/04-from-requirements-to-domain' },
+          { text: '02 · Spring Modulith 对照', link: '/02-spring-modulith-guide' }
+        ]
+      },
+      {
+        text: '分享与复盘',
+        items: [
+          { text: '05 · 分享演示手册', link: '/05-sharing-playbook' },
+          { text: '06 · 踩坑记录与常见误区', link: '/06-pitfalls-and-faq' }
         ]
       }
     ],

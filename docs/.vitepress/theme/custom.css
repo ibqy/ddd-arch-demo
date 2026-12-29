@@ -34,6 +34,7 @@
 .sig-more { text-align: center; margin: 0 0 44px; }
 .sig-more a { font-family: var(--vp-font-family-mono); font-size: 12px; color: var(--vp-c-text-3); text-decoration: none; border-bottom: 1px dashed var(--vp-c-divider); padding-bottom: 2px; }
 .sig-more a:hover { color: var(--vp-c-brand-1); border-bottom-color: var(--vp-c-brand-1); }
+.sig-more-sep { color: var(--vp-c-text-3); margin: 0 10px; font-size: 12px; }
 
 /* four-layer stack */
 .dd-stack { display: flex; flex-direction: column; gap: 8px; margin: 20px auto 0; max-width: 640px; }

@@ -23,7 +23,11 @@ const { Layout } = DefaultTheme
       </section>
     </template>
     <template #home-features-after>
-      <div class="sig-more"><a href="https://ibqy.github.io/" target="_blank" rel="noopener">← ibqy.github.io · 探索全部项目</a></div>
+      <div class="sig-more">
+        <a href="/05-sharing-playbook">分享演示手册 →</a>
+        <span class="sig-more-sep">·</span>
+        <a href="https://ibqy.github.io/" target="_blank" rel="noopener">← ibqy.github.io · 探索全部项目</a>
+      </div>
     </template>
   </Layout>
 </template>

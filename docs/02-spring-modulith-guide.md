@@ -1,6 +1,7 @@
 # Spring Modulith 模块化指南
 
-> 与主示例（四层架构）对照阅读：[01-ddd-quick-guide.md](01-ddd-quick-guide.md) 按**技术分层**组织代码，本模块按**业务能力**组织代码——同一个业务，两种切法。
+> 与主示例（四层架构）对照阅读：[01 · DDD 四层架构快速指南](/01-ddd-quick-guide) 按**技术分层**组织代码，本模块按**业务能力**组织代码——同一个业务，两种切法。
+> 建议先读完 [03 · 聚合根、值对象与领域事件](/03-aggregate-domain-events) 和 [04 · 从需求到领域模型](/04-from-requirements-to-domain) 再进入本篇。
 
 ## 为什么需要模块化？
 
@@ -225,5 +226,5 @@ curl http://localhost:8081/api/orders/1
 ---
 
 <p align="center">
-  ← 返回 <a href="../README.md">README</a> · 上一篇 <a href="01-ddd-quick-guide.md">DDD 四层架构快速指南</a>
+  ← 返回 <a href="/">首页</a> · 上一篇 <a href="/04-from-requirements-to-domain">04 · 从需求到领域模型</a> · 下一篇 <a href="/05-sharing-playbook">05 · 分享演示手册</a>
 </p>
