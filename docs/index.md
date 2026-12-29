@@ -86,6 +86,10 @@ flowchart TB
 | 战术设计 | 领域服务 / 仓储 / 领域事件 | 跨聚合规则、持久化契约、已发生的事实 | `OrderDomainService`、`OrderRepository`、`OrderEvent` | [02](/02-aggregate-domain-events) |
 | 架构落地 | 依赖倒置 | 高层模块与低层模块都依赖抽象，领域层不依赖技术细节 | `OrderRepository` 接口在 `domain`，`InMemoryOrderRepository` 在 `infrastructure` | [01](/01-ddd-quick-guide) |
 | 架构落地 | 最终一致性 | 跨边界的状态变化不放在同一事务里，由事件驱动逐步收敛 | `EVENT_PUBLICATION` 表 + `@ApplicationModuleListener` 异步投递 | [04](/04-spring-modulith-guide) |
+| 落地方法 | 事件风暴 / 绞杀者模式 | 工作坊圈出上下文边界；存量系统按试点逐步替换 | 参考材料中的团队实践方法，本仓库未实现 | [03](/03-from-requirements-to-domain)、[05](/05-sharing-playbook) |
+| 落地方法 | CQRS 读模型 / 本地事件表 | 聚合负责改对、读模型负责查快；可靠投递先做本地事件表 | 本地事件表对应 `EVENT_PUBLICATION`；读模型未实现 | [02](/02-aggregate-domain-events)、[04](/04-spring-modulith-guide) |
+
+> 上表中「落地方法」两行整理自《DDD 在 Spring 团队里的落地实践》分享材料，属于团队实践建议，与本仓库代码事实分开标注。
 
 ## 代码地图
 

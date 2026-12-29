@@ -116,6 +116,28 @@ flowchart TB
 
 > 最后这三条属于工程建议，不是本仓库已实现的功能，我特意和前面的代码事实分开。事件发布注册表保证的是"至少一次"投递，不保证"恰好一次"，所以扣库存这种有副作用的监听器在生产环境必须补幂等；主示例用内存 Map 存储，@Transactional 也没有真实数据库事务支撑；另外 Order 的状态判断与赋值目前不是原子操作，高并发场景需要乐观锁或数据库条件更新。把这些边界说清楚，比把教学项目吹成生产方案更负责任。
 
+## 附：术语中英对照
+
+| 中文 | English |
+|:---|:---|
+| 领域驱动设计 | Domain-Driven Design（DDD） |
+| 领域 / 子域 | Domain / Subdomain |
+| 限界上下文 | Bounded Context |
+| 上下文映射 | Context Mapping |
+| 通用语言 | Ubiquitous Language |
+| 聚合 / 聚合根 | Aggregate / Aggregate Root |
+| 实体 / 值对象 | Entity / Value Object |
+| 不变量 | Invariant |
+| 领域服务 | Domain Service |
+| 领域事件 | Domain Event |
+| 仓储 | Repository |
+| 应用服务 | Application Service |
+| 防腐层 | Anti-Corruption Layer（ACL） |
+| 事件风暴 | Event Storming |
+| 绞杀者模式 | Strangler Fig Pattern |
+| 命令查询职责分离 | CQRS |
+| 事务性发件箱 | Transactional Outbox |
+
 ---
 
 <p align="center">

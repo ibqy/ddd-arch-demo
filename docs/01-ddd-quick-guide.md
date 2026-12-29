@@ -9,7 +9,42 @@
 
 ## 概念铺垫：DDD 解决什么问题
 
-本节是 DDD 通用理论铺垫，不涉及本仓库的具体实现；后文各节再把概念一一落到代码上。
+本节是 DDD 通用理论铺垫，不涉及本仓库的具体实现；后文各节再把概念一一落到代码上。其中「团队实践」部分的观点与方法参考《DDD 在 Spring 团队里的落地实践》分享材料，已与本仓库代码事实分开标注。
+
+### 0. 从现状出发：问题不在"用了 Service"
+
+典型的存量 Spring 业务方法长这样（参考材料中的示意形状，非本仓库代码）：
+
+```java
+@Service
+public class OrderServiceImpl implements OrderService {
+    @Transactional
+    public void submit(Long orderId) {
+        OrderPO po = orderMapper.selectById(orderId);
+        if (po.getStatus() == 3) throw new BizException("已提交");
+        List<ItemPO> items = itemMapper.selectByOrderId(orderId);
+        UserPO user = userMapper.selectById(po.getUserId());
+        CouponPO coupon = couponMapper.selectByCode(po.getCouponCode());
+        // ... 大量校验、算价、改状态、发消息、写流水、调外部接口
+        orderMapper.updateStatus(orderId, 1);
+        mqProducer.send("order.submitted", orderId);
+        logService.save(...);
+    }
+}
+```
+
+问题不在于使用了 `Service` 或 `@Transactional`，而在于四个结构性症状：
+
+- 业务规则散落在 Service、Controller、定时任务、MQ 消费者中，**同一份规则存在多个副本**；
+- 数据库表结构直接等同于代码结构，改表即改代码，改代码即改表；
+- 新人接手只能靠读 SQL 反推业务含义；
+- 单个方法持续膨胀，没人敢动，只能继续追加 `if`。
+
+DDD 要回答的是两个问题：**业务规则到底该放在哪，边界该划在哪**。
+
+> 一句话概括（参考材料）：**DDD = 用业务语言划边界，把规则收敛到边界内，让代码结构和组织结构对齐。**
+
+这也是战略设计不能省的原因：只学战术模式、不划边界，容易做出一堆"换了名字的 Service"；边界划对了但没有战术手段，最后又会退回贫血模型。参考材料的判断是，多数 DDD 落地失败发生在"只做战术、不做战略"。
 
 ### 1. 业务复杂度与技术复杂度
 
@@ -79,6 +114,18 @@ DDD 的战术构件最终要回答一个问题：**业务行为放在哪里**。
 | 本仓库四层 | interfaces / application / domain / infrastructure | 是上述原则在 Maven 多模块中的具体落地 |
 
 以上架构风格名称属于通用概念对照；本仓库只实现了四层 Maven 模块，没有引入六边形或整洁架构的专门框架。
+
+### 6. 团队实践中的依赖妥协边界
+
+"领域层零框架依赖"是理想状态，存量项目落地时需要考虑妥协成本。以下为参考材料中的团队实践建议，**不是本仓库已实现的约束**：
+
+| 依赖类型 | 团队实践建议 | 理由 |
+|:---|:---|:---|
+| `jakarta.validation`、Lombok | 允许 | 只影响编译期或注解校验，不绑定持久化与 Web 框架 |
+| `@Transactional` | 不允许出现在 `domain` | 事务属于用例编排，应放在 `application` 层 |
+| JPA 注解 | 存量项目可暂允许；新项目建议 POJO + 转换器 | 存量改造优先控制改动面；新项目保持领域模型纯净 |
+
+本仓库采取的是更严格的一档：[domain/pom.xml](../domain/pom.xml) 只声明 `common`，连 `jakarta.validation` 和 Lombok 都没有引入；[OrderDomainService](../domain/src/main/java/com/xb/ddd/domain/service/OrderDomainService.java) 由启动层 [DomainConfig](../start/src/main/java/com/xb/ddd/start/DomainConfig.java) 以 `@Bean` 注册，从而完全不含 Spring 注解。
 
 ## 1. 架构总览
 

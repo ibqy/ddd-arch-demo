@@ -59,6 +59,20 @@ public Order(Long id, Long userId, Address address, List<OrderItem> items) {
 
 不变量的范围决定聚合大小：边界划得太大，并发修改互相阻塞；划得太小，跨聚合不变量无法在一次事务内保证。这是 DDD 建模中最需要权衡的决策。
 
+### 仓储 ≠ DAO，聚合 ≠ 查询模型
+
+参考材料强调两组容易混淆的职责划分，属于团队实践中的通用经验：
+
+| 对照 | 仓储（Repository） | DAO / 读模型 |
+|:---|:---|:---|
+| 操作对象 | 聚合根，按聚合整体存取 | 数据表或查询结果集 |
+| 职责 | 支撑业务规则执行与状态持久化 | 表 CRUD、列表页、报表、导出 |
+| 接口位置 | 接口在 `domain`，实现在 `infrastructure` | 可直接放基础设施或独立查询模块 |
+
+由此引出 **CQRS（命令查询职责分离）** 的实践原则：聚合只覆盖强一致边界、负责"改对"；列表、报表与导出走独立的读模型（直接 SQL / 宽表 / 搜索引擎），负责"查快"。不要为了"对象完整"把整张订单历史塞进聚合，否则内存与锁竞争都会成为瓶颈。
+
+本仓库落点：[OrderRepository](../domain/src/main/java/com/xb/ddd/domain/repository/OrderRepository.java) 只声明 `save` 和 `findById`，是聚合存取口而非 DAO；本示例没有实现独立读模型或 CQRS 查询侧，这部分属于参考材料中的工程延伸。
+
 ```mermaid
 classDiagram
     direction TB
