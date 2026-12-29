@@ -264,6 +264,20 @@ void 已取消订单不能支付() {
 
 判断标准：**如果测一个业务规则需要启动 Spring，说明规则放错层了。**
 
+本仓库的 `start` 模块共 59 个 `@Test` 方法，其中领域层相关规则直接由纯 JUnit 守护：
+
+| 测试类 | 数量 | 守护的规则 |
+|:---|:---|:---|
+| [MoneyTest](../start/src/test/java/com/xb/ddd/MoneyTest.java) | 8 | 负值校验、加法/乘法、币种一致、`equals`/`hashCode` 精度无关 |
+| [AddressTest](../start/src/test/java/com/xb/ddd/AddressTest.java) | 8 | 创建、`withDetail` 返回新实例、`sameCity`、属性相等 |
+| [OrderItemTest](../start/src/test/java/com/xb/ddd/OrderItemTest.java) | 4 | 创建与小计计算 |
+| [OrderTest](../start/src/test/java/com/xb/ddd/OrderTest.java) | 19 | 状态机流转、金额合计、items 不可变、地址修改、领域事件收集与清空 |
+| [OrderDomainServiceTest](../start/src/test/java/com/xb/ddd/OrderDomainServiceTest.java) | 6 | 退款状态校验与完整退款流程 |
+| [OrderAppServiceTest](../start/src/test/java/com/xb/ddd/OrderAppServiceTest.java) | 10 | 用例编排、`BizException`、退款全流程 |
+| [InMemoryOrderRepositoryTest](../start/src/test/java/com/xb/ddd/InMemoryOrderRepositoryTest.java) | 4 | 保存、查询与覆盖 |
+
+> 这些测试都在 `start` 模块中，但除 `OrderAppServiceTest` 外不需要启动 Spring 上下文——这正是领域层零框架依赖的直接收益。
+
 ## 8. 小结
 
 | 概念 | 本项目落点 | 记住一句话 |
@@ -275,4 +289,4 @@ void 已取消订单不能支付() {
 | 仓储倒置 | `OrderRepository` | 接口在 domain，实现在 infra |
 | 应用服务 | `OrderAppService` | 编排不含规则 |
 
-> 下一课：[02 · Spring Modulith 模块化](/02-spring-modulith-guide) —— 同一个业务，换一种切法：按业务能力而不是技术分层。
+> 下一课：[04 · 从需求到领域模型](/04-from-requirements-to-domain) —— 按五步法，把"退款"需求一步步落成领域模型。
