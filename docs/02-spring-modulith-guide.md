@@ -51,7 +51,7 @@ com.xb.modulith                     ← 主类位置（应用根包）
         │
    ──── 事务提交 ────                    EVENT_PUBLICATION 表记录
         │
-        ▼ AFTER_COMMIT + REQUIRES_NEW
+        ▼ AFTER_COMMIT + REQUIRES_NEW + @Async（异步执行）
    ├── inventory：扣减库存（StockItem.decrease）
    └── notification：发送通知（日志演示）
 ```
@@ -149,12 +149,17 @@ inventory / notification 的监听器**不会**被启动——测"订单发事�
 
 ```java
 Long orderId = orders.place("SKU-001", 3);
-orders.complete(orderId);                       // 事务提交后同步扣库存
-assertThat(inventory.currentAmount("SKU-001"))  // 100 → 97
-        .isEqualTo(before - 3);
+int before = inventory.currentAmount("SKU-001");
+orders.complete(orderId);
+// @ApplicationModuleListener 是异步执行，不能紧跟断言；测试用 5 秒有界轮询等待最终一致
+long deadline = System.currentTimeMillis() + 5000;
+while (inventory.currentAmount("SKU-001") == before && System.currentTimeMillis() < deadline) {
+    Thread.sleep(50);
+}
+assertThat(inventory.currentAmount("SKU-001")).isEqualTo(before - 3);
 ```
 
-`@ApplicationModuleListener` 虽是 AFTER_COMMIT，但**同步执行**——complete() 返回时库存已扣完。
+> **重要修正（2026-10-15）**：`@ApplicationModuleListener` 的语义是 `@Async` + `@Transactional(REQUIRES_NEW)` + `@TransactionalEventListener(AFTER_COMMIT)`，即**异步执行**。因此 `complete()` 返回时不能假定库存已扣完；集成测试用有界轮询等待最终一致，而不是立即断言。详情见 `IntegrationTests.java` 顶部修正说明。
 
 ## 快速启动
 
